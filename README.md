@@ -125,57 +125,6 @@ own workflow.
 Generated work items such as `work_aliases` are validated using the implementation contract before
 they can advance. Invalid model output can fall back to the deterministic provider instead of
 being accepted into the dependency graph.
-
-## Local development
-
-### Backend
-
-```bash
-python3 -m venv .venv
-.venv/bin/pip install -e '.[dev]'
-DATABASE_URL=sqlite+aiosqlite:///./agentic.db .venv/bin/alembic upgrade head
-PYTHONPATH=backend .venv/bin/uvicorn app.main:app --reload
-```
-
-### Frontend
-
-In a second terminal:
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-### Worker and sandbox
-
-The Compose worker claims pending workflows, renews execution leases, and recovers expired claims.
-Generated candidates are checked in a disposable Docker container with no network access, a
-non-root user, dropped capabilities, read-only filesystem, bounded CPU/memory, and a temporary
-workspace.
-
-## Validate changes
-
-```bash
-.venv/bin/ruff check backend
-.venv/bin/pytest -q
-cd frontend
-npm run build
-npm audit --omit=dev
-```
-
-Validate the Docker configuration with:
-
-```bash
-docker compose config --quiet
-```
-
-The real Docker sandbox tests require the built sandbox image and are opt-in:
-
-```bash
-RUN_DOCKER_TESTS=1 .venv/bin/pytest -q backend/tests/test_sandbox.py
-```
-
 ## Project structure
 
 ```text
@@ -192,21 +141,7 @@ compose.yaml                 Local application topology
 
 - [Final engineering summary](FINAL_ENGINEERING_SUMMARY.md)
 
-## Product and engineering model
-
-Orbit has two deliberately separated surfaces:
-
-1. The product surface manages real short links. Requesters create aliases, redirect visitors,
-   inspect click analytics, and control link lifecycle state.
-2. The engineering surface turns a natural-language requirement into a governed change proposal.
-   It produces structured artifacts, records decisions and evidence, validates generated code in an
-   isolated environment, and pauses for reviewer approval before design and release transitions.
-
-The engineering surface is intentionally proposal-oriented. Generated files are reviewable
-artifacts in a database-backed workflow; they are never silently copied into the host repository,
-deployed, or treated as trusted merely because a model produced them.
-
-## End-to-end workflow behavior
+## Workflow behavior
 
 Every workflow is represented as a persisted directed acyclic graph. A worker claims the run with a
 lease and fencing token, finds runnable tasks whose dependencies are complete, and executes one
@@ -229,8 +164,6 @@ Workflow management is under `/api/v1/workflows`, with separate endpoints for gr
 approvals, artifacts, attempts, checkpoints, decisions, policies, audit history, metrics, and
 review-bundle download.
 
-Assessment evidence endpoints are also available:
-
 | Endpoint | Purpose |
 |---|---|
 | `POST /api/v1/assessment/brownfield` | Produce bounded AST, import, route, model, schema, test, configuration, and impact evidence. |
@@ -240,29 +173,3 @@ Assessment evidence endpoints are also available:
 All management endpoints require a bearer token. Requester permissions cover product changes and
 workflow creation/revision; reviewer permissions cover approval and rollback. The default tokens
 are demonstration credentials and must be replaced before shared use.
-
-## Scenario runbook
-
-To demonstrate the assessment:
-
-1. Start the stack and sign in as the requester.
-2. Create a greenfield workflow such as “Build a URL shortener with aliases and daily analytics.”
-3. Inspect normalized intent, the dependency graph, architecture/risk artifacts, and the design gate.
-4. Sign in as the reviewer and approve the design checkpoint.
-5. Inspect implementation, generated tests, sandbox evidence, security checks, documentation, and
-   release readiness.
-6. Approve the final checkpoint and download the review bundle.
-7. Repeat with a brownfield requirement to see repository impact evidence, then with an ambiguous
-   requirement to see the clarification gate.
-
-The workflow detail screen is organized around current state: artifact review, approval actions,
-dependency topology, recovery checkpoints, and stage outputs. Operational events remain available
-through the Activity view and API endpoints without crowding the primary review surface.
-
-## Operational expectations
-
-For a local demonstration, Docker Compose provides PostgreSQL, Redis, the API, worker, local
-Ollama, sandbox image, and Next.js UI. For a production deployment, add enterprise identity,
-TLS, managed secret storage, backups, queue durability, Docker isolation controls, deployment
-approvals, and centralized log/metric retention. Those controls are deliberately documented as
-deployment responsibilities rather than simulated by the local prototype.
